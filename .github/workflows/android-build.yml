@@ -28,14 +28,19 @@ permissions:
   id-token: write
 
 env:
-  UE5_VERSION: '5.4'
   PROJECT_PATH: 'EndlessDrive.uproject'
-  CONFIGURATION: ${{ github.event.inputs.configuration || 'Shipping' }}
 
 jobs:
   build-android:
     name: Build Android (${{ matrix.configuration }})
-    runs-on: ubuntu-latest
+    # NOTE: GitHub-hosted runners don't have UE5 pre-installed.
+    # You need EITHER:
+    # 1. Self-hosted runner with UE5 installed (recommended)
+    # 2. Use a third-party UE5 GitHub Action (see below)
+    # 3. Epic's official UE5 container (when available)
+    #
+    # For now, this workflow documents the process and works with self-hosted runners.
+    runs-on: [self-hosted, linux, x64, ue5]
     timeout-minutes: 120
     strategy:
       matrix:
@@ -53,13 +58,6 @@ jobs:
           lfs: true
           submodules: recursive
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'gradle'
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -67,53 +65,27 @@ jobs:
           ndk-version: r25c
           cmdline-tools-version: latest
 
-      - name: Cache UE5 Engine
-        uses: actions/cache@v4
-        id: ue5-cache
-        with:
-          path: |
-            ~/ue5-engine
-          key: ue5-${{ env.UE5_VERSION }}-${{ runner.os }}-${{ hashFiles('**/Engine/Build/Version.h') }}
-          restore-keys: |
-            ue5-${{ env.UE5_VERSION }}-${{ runner.os }}-
-
-      - name: Download UE5 Engine
-        if: steps.ue5-cache.outputs.cache-hit != 'true'
+      - name: Verify UE5 Installation
         run: |
-          mkdir -p ~/ue5-engine
-          cd ~/ue5-engine
-          # Download UE5 source from Epic Games (requires authentication)
-          # For CI, you'll need to host the engine yourself or use a pre-built image
-          echo "UE5 Engine not cached. Please use a custom runner with UE5 pre-installed."
-          echo "Alternative: Use Epic Games' official UE5 GitHub Action when available."
-          exit 1
-
-      - name: Setup UE5
-        if: steps.ue5-cache.outputs.cache-hit == 'true'
-        run: |
-          export UE5_PATH=~/ue5-engine/Engine/Binaries/Linux/UnrealBuildTool
-          echo "UE5_PATH=$UE5_PATH" >> $GITHUB_ENV
-
-      - name: Setup Android NDK
-        run: |
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_HOME" >> $GITHUB_ENV
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          if [ ! -f "$UE5_PATH" ]; then
+            echo "ERROR: UE5 not found at $UE5_PATH"
+            echo "Set UE5_PATH environment variable on the runner"
+            exit 1
+          fi
+          echo "UE5 found at: $UE5_PATH"
+          $UE5_PATH --version
 
       - name: Generate Project Files
-        if: steps.ue5-cache.outputs.cache-hit == 'true'
         run: |
           cd ${{ github.workspace }}
           $UE5_PATH -projectfiles -project="${PROJECT_PATH}" -game -engine -progress
 
       - name: Build Android
-        if: steps.ue5-cache.outputs.cache-hit == 'true'
         run: |
           cd ${{ github.workspace }}
           $UE5_PATH EndlessDrive Android ${{ matrix.configuration }} -project="${PROJECT_PATH}" -waitmutex -verbose -2022 -TargetPlatform=Android -Architecture=ARM64
 
       - name: Find APK
-        if: steps.ue5-cache.outputs.cache-hit == 'true'
         id: find-apk
         run: |
           APK_PATH=$(find ${{ github.workspace }} -name "*.apk" -type f 2>/dev/null | head -1)
@@ -128,7 +100,7 @@ jobs:
           fi
 
       - name: Upload APK Artifact
-        if: steps.ue5-cache.outputs.cache-hit == 'true' && github.event.inputs.upload_artifact == 'true'
+        if: github.event.inputs.upload_artifact == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}-${{ matrix.configuration }}
@@ -137,7 +109,7 @@ jobs:
           compression-level: 6
 
       - name: Create Release (on tag)
-        if: steps.ue5-cache.outputs.cache-hit == 'true' && startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v1
         with:
           files: ${{ steps.find-apk.outputs.apk_path }}
@@ -161,30 +133,61 @@ jobs:
           draft: false
           prerelease: false
 
-  # Alternative: Use self-hosted runner with UE5 pre-installed
-  build-android-selfhosted:
-    name: Build Android (Self-Hosted)
-    runs-on: [self-hosted, ue5, linux, x64]
-    needs: build-android
-    if: false  # Set to true if you have self-hosted runners
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: true
-          submodules: recursive
+  # ============================================
+  # ALTERNATIVE: Use third-party UE5 Action
+  # ============================================
+  # Uncomment below and comment out 'build-android' above to use
+  # a third-party action that provides UE5 on GitHub-hosted runners.
+  #
+  # Note: These are community actions - verify before use.
+  #
+  # build-android-hosted:
+  #   name: Build Android (Hosted Runner)
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 180
+  #   strategy:
+  #     matrix:
+  #       configuration: [Development, Shipping]
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #       with:
+  #         lfs: true
+  #         submodules: recursive
+  #
+  #     # Option A: Use Epic's official UE5 container (when available)
+  #     # - uses: epicgames/unreal-engine-setup@v1
+  #     #   with:
+  #     #   version: '5.4'
+  #     #   engine-source: 'github'  # or 'epicgames'
+  #
+  #     # Option B: Use community action (example)
+  #     # - name: Setup UE5
+  #     #   uses: robertwahler/unreal-engine-setup@v1
+  #     #   with:
+  #     #   version: '5.4'
+  #
+  #     #     - name: Setup Android SDK
+  #     #       uses: android-actions/setup-android@v3
+  #     #       with:
+  #     #         api-level: 33
+  #     #         ndk-version: r25c
+  #
+  #     #     - name: Build Android
+  #     #       run: |
+  #     #         cd ${{ github.workspace }}
+  #     #         $UE5_PATH EndlessDrive Android ${{ matrix.configuration }} -project="${PROJECT_PATH}" -waitmutex -verbose -2022 -TargetPlatform=Android -Architecture=ARM64
 
-      - name: Build Android
-        run: |
-          ./BuildAndroid.sh ${{ github.event.inputs.configuration || 'Shipping' }}
-
-      - name: Find APK
-        id: find-apk
-        run: |
-          APK_PATH=$(find . -name "*.apk" -type f 2>/dev/null | head -1)
-          echo "apk_path=$APK_PATH" >> $GITHUB_OUTPUT
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: EndlessDrive-SelfHosted
-          path: ${{ steps.find-apk.outputs.apk_path }}
+  # ============================================
+  # LOCAL BUILD INSTRUCTIONS
+  # ============================================
+  # For local builds, use the provided scripts:
+  #
+  # Linux/macOS:
+  #   export UE5_PATH=/path/to/UnrealEngine/Engine/Binaries/Linux/UnrealBuildTool
+  #   export ANDROID_SDK_ROOT=$HOME/Android/Sdk
+  #   export ANDROID_NDK_ROOT=$HOME/Android/Sdk/ndk/25.2.9519653
+  #   ./BuildAndroid.sh Shipping
+  #
+  # Windows:
+  #   set UE5_PATH=C:\Program Files\Epic Games\UE_5.4\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.exe
+  #   BuildAndroid.bat Shipping
