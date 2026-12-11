@@ -1,0 +1,36 @@
+# Unreal Engine
+/Builds/
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Saved/StagedBuilds/
+
+# VS Code
+.vscode/
+
+# IDE
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Build outputs
+*.apk
+*.aab
+*.ipa
+*.app
+
+# Local config
+*.local.ini
+*.local.cfg
+
+# Build scripts output
+/build-output/

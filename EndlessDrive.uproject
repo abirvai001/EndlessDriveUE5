@@ -1,0 +1,51 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.4",
+  "Category": "Games",
+  "Description": "Endless Drive - Open world racing with realistic cars, HDR sky, and multiplayer lobby",
+  "Modules": [
+    {
+      "Name": "EndlessDrive",
+      "Type": "Runtime",
+      "LoadingPhase": "Default",
+      "AdditionalDependencies": [
+        "ChaosVehicles",
+        "PhysicsCore",
+        "EnhancedInput",
+        "OnlineSubsystem",
+        "OnlineSubsystemSteam",
+        "OnlineSubsystemNull",
+        "Niagara",
+        "Water"
+      ]
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "ChaosVehicles",
+      "Enabled": true
+    },
+    {
+      "Name": "Water",
+      "Enabled": true
+    },
+    {
+      "Name": "Niagara",
+      "Enabled": true
+    },
+    {
+      "Name": "OnlineSubsystemSteam",
+      "Enabled": true
+    }
+  ],
+  "TargetPlatforms": [
+    "Windows",
+    "Mac",
+    "Linux",
+    "Android",
+    "IOS"
+  ],
+  "DefaultGraphicsRHI": "Default",
+  "bUseUnityBuild": true,
+  "bUsePCHFiles": true
+}
