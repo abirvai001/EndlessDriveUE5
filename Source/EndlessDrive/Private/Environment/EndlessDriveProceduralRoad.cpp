@@ -9,7 +9,6 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/GameplayStatics.h"
-#include "TrafficVehicle.h"
 
 AEndlessDriveProceduralRoad::AEndlessDriveProceduralRoad()
 {
@@ -34,9 +33,6 @@ AEndlessDriveProceduralRoad::AEndlessDriveProceduralRoad()
     RockDensity = 0.005f;
     GrassDensity = 0.1f;
     FlowerDensity = 0.01f;
-    TrafficDensity = 0.3f;
-    TrafficSpawnDistance = 500.0f;
-    TrafficDespawnDistance = 1000.0f;
 }
 
 void AEndlessDriveProceduralRoad::BeginPlay()
@@ -47,11 +43,6 @@ void AEndlessDriveProceduralRoad::BeginPlay()
     CreateRoadSplinePoints();
     GenerateRoad();
     GenerateScenery();
-
-    if (HasAuthority())
-    {
-        SpawnTraffic();
-    }
 }
 
 void AEndlessDriveProceduralRoad::Tick(float DeltaTime)
@@ -508,84 +499,6 @@ void AEndlessDriveProceduralRoad::PlaceSceneryAlongSegment(int32 SegmentIndex, f
                     FlowerInstances[FlowerIndex]->AddInstance(Transform);
                 }
             }
-        }
-    }
-}
-
-float AEndlessDriveProceduralRoad::GetGroundHeightAt(const FVector& Location) const
-{
-    // Simple ground height calculation - in practice would use landscape heightmap
-    // For now, return a reasonable height based on distance from road center
-    FVector ClosestPoint = GetClosestPointOnRoad(Location);
-    float DistFromRoad = FVector::Dist(Location, ClosestPoint);
-    
-    // Ocean on left side (negative Y in our coordinate system)
-    // This is a simplified version - would use actual landscape in production
-    if (Location.Y < -500.0f)
-    {
-        return -10.0f; // Ocean level
-    }
-    
-    return ClosestPoint.Z + FMath::Sin(Location.X * 0.01f) * 5.0f + FMath::Cos(Location.Y * 0.01f) * 3.0f;
-}
-
-void AEndlessDriveProceduralRoad::SpawnTraffic()
-{
-    if (!HasAuthority()) return;
-    
-    float SplineLength = RoadSpline->GetSplineLength();
-    int32 NumTraffic = FMath::RoundToInt(SplineLength / 1000.0f * TrafficDensity * 10.0f);
-    
-    for (int32 i = 0; i < NumTraffic; i++)
-    {
-        float Dist = FMath::FRand() * SplineLength;
-        int32 Lane = FMath::RandRange(0, NumLanes - 1);
-        bool bForward = FMath::RandBool();
-        
-        FVector SpawnPos = GetRoadLocationAtDistance(Dist);
-        FRotator SpawnRot = GetRoadRotationAtDistance(Dist);
-        
-        // Offset to lane
-        float LaneOffset = (Lane - (NumLanes - 1) * 0.5f) * LaneWidth;
-        FVector Right = SpawnRot.RotateVector(FVector(0.0f, 1.0f, 0.0f));
-        SpawnPos += Right * LaneOffset;
-        SpawnPos.Z += 50.0f; // Spawn above ground
-        
-        if (TrafficVehicleClasses.Num() > 0)
-        {
-            int32 VehicleIndex = FMath::RandRange(0, TrafficVehicleClasses.Num() - 1);
-            TSubclassOf<ATrafficVehicle> VehicleClass = TrafficVehicleClasses[VehicleIndex];
-            
-            FActorSpawnParameters SpawnParams;
-            SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-            
-            ATrafficVehicle* TrafficVehicle = GetWorld()->SpawnActor<ATrafficVehicle>(VehicleClass, SpawnPos, SpawnRot, SpawnParams);
-            if (TrafficVehicle)
-            {
-                TrafficVehicle->Initialize(Lane, bForward, Dist);
-                TrafficVehicles.Add(TrafficVehicle);
-            }
-        }
-    }
-}
-
-void AEndlessDriveProceduralRoad::UpdateTraffic(float DeltaTime)
-{
-    for (int32 i = TrafficVehicles.Num() - 1; i >= 0; i--)
-    {
-        ATrafficVehicle* Vehicle = TrafficVehicles[i];
-        if (!Vehicle || Vehicle->IsPendingKill())
-        {
-            TrafficVehicles.RemoveAt(i);
-            continue;
-        }
-
-        // Check despawn distance
-        float PlayerDist = 0.0f; // Would get from player
-        if (PlayerDist > TrafficDespawnDistance)
-        {
-            Vehicle->Destroy();
-            TrafficVehicles.RemoveAt(i);
         }
     }
 }

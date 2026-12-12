@@ -4,16 +4,13 @@
 
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
-#include "OnlineSubsystem.h"
-#include "Interfaces/OnlineSessionInterface.h"
 #include "EndlessDriveGameInstance.generated.h"
 
-class UEndlessDriveLobbyWidget;
-class UEndlessDriveVehicleConfig;
 class UDataTable;
+class UUserWidget;
 
 /**
- * Game Instance - manages global game state, settings, and online subsystem
+ * Single-player Game Instance - manages global game state, settings, and vehicle data
  */
 UCLASS()
 class ENDLESSDRIVE_API UEndlessDriveGameInstance : public UGameInstance
@@ -47,33 +44,13 @@ public:
 
     // Vehicle Data
     UFUNCTION(BlueprintCallable, Category = "Game|Vehicles")
-    UEndlessDriveVehicleConfig* GetVehicleConfig(const FString& VehicleID) const;
+    class UEndlessDriveVehicleConfig* GetVehicleConfig(const FString& VehicleID) const;
 
     UFUNCTION(BlueprintCallable, Category = "Game|Vehicles")
-    TArray<UEndlessDriveVehicleConfig*> GetAllVehicleConfigs() const;
+    TArray<class UEndlessDriveVehicleConfig*> GetAllVehicleConfigs() const;
 
     UFUNCTION(BlueprintCallable, Category = "Game|Vehicles")
     TArray<FVehicleDisplayData> GetVehicleDisplayData() const;
-
-    // Lobby/Session
-    UFUNCTION(BlueprintCallable, Category = "Game|Lobby")
-    void ShowMainMenu();
-
-    UFUNCTION(BlueprintCallable, Category = "Game|Lobby")
-    void ShowLobby();
-
-    UFUNCTION(BlueprintCallable, Category = "Game|Lobby")
-    void HostGame(const FLobbySettings& Settings);
-
-    UFUNCTION(BlueprintCallable, Category = "Game|Lobby")
-    void JoinGame(const FString& SessionName);
-
-    // Profile
-    UFUNCTION(BlueprintCallable, Category = "Game|Profile")
-    void SetPlayerName(const FString& Name);
-
-    UFUNCTION(BlueprintCallable, Category = "Game|Profile")
-    FString GetPlayerName() const;
 
     // Stats
     UFUNCTION(BlueprintCallable, Category = "Game|Stats")
@@ -84,6 +61,22 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Game|Stats")
     void RecordBestLap(const FString& TrackName, float LapTime);
+
+    // UI
+    UFUNCTION(BlueprintCallable, Category = "Game|UI")
+    void ShowMainMenu();
+
+    UFUNCTION(BlueprintCallable, Category = "Game|UI")
+    void ShowPauseMenu();
+
+    UFUNCTION(BlueprintCallable, Category = "Game|UI")
+    void ShowPhotoMode();
+
+    UFUNCTION(BlueprintCallable, Category = "Game|UI")
+    void ShowVehicleSelection();
+
+    UFUNCTION(BlueprintCallable, Category = "Game|UI")
+    void ShowSettings();
 
     // Accessors
     UPROPERTY(BlueprintReadOnly, Category = "Game|State")
@@ -102,15 +95,12 @@ public:
     float TotalTimeSeconds = 0.0f;
 
     UPROPERTY(BlueprintReadOnly, Category = "Game|Stats")
-    int32 TotalRaces = 0;
-
-    UPROPERTY(BlueprintReadOnly, Category = "Game|Stats")
-    int32 TotalWins = 0;
+    int32 TotalSessions = 0;
 
     UPROPERTY(BlueprintReadOnly, Category = "Game|Stats")
     TMap<FString, float> BestLapTimes;
 
-    // Settings
+    // Settings (persisted)
     UPROPERTY(BlueprintReadWrite, Category = "Game|Settings", Config)
     FVideoSettings VideoSettings;
 
@@ -130,25 +120,34 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
     TSoftObjectPtr<UDataTable> TrackDataTable;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
-    TSoftObjectPtr<UDataTable> LocalizationTable;
-
     // Widget Classes
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
-    TSubclassOf<UEndlessDriveLobbyWidget> LobbyWidgetClass;
+    TSubclassOf<UUserWidget> MainMenuWidgetClass;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
-    TSubclassOf<class UUserWidget> HUDWidgetClass;
+    TSubclassOf<UUserWidget> HUDWidgetClass;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
-    TSubclassOf<class UUserWidget> PauseMenuWidgetClass;
+    TSubclassOf<UUserWidget> PauseMenuWidgetClass;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
-    TSubclassOf<class UUserWidget> PhotoModeWidgetClass;
+    TSubclassOf<UUserWidget> PhotoModeWidgetClass;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
+    TSubclassOf<UUserWidget> VehicleSelectionWidgetClass;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
+    TSubclassOf<UUserWidget> SettingsWidgetClass;
 
     // Runtime
     UPROPERTY()
-    UEndlessDriveLobbyWidget* ActiveLobbyWidget;
+    UUserWidget* ActiveMainMenuWidget;
+
+    UPROPERTY()
+    UUserWidget* ActiveHUDWidget;
+
+    UPROPERTY()
+    UUserWidget* ActivePauseMenuWidget;
 
     // Delegates
     UPROPERTY(BlueprintAssignable, Category = "Game|Events")
@@ -177,10 +176,10 @@ protected:
         bool bVSync = true;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Video", Config)
-        int32 FrameRateCap = 0; // 0 = unlimited
+        int32 FrameRateCap = 0;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Video", Config)
-        int32 QualityPreset = 3; // 0=Low, 1=Medium, 2=High, 3=Ultra, 4=Cinematic
+        int32 QualityPreset = 3;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Video", Config)
         float RenderScale = 1.0f;
@@ -192,7 +191,7 @@ protected:
         bool bDLSS = false;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Video", Config)
-        int32 DLSSMode = 2; // 0=Performance, 1=Balanced, 2=Quality, 3=Ultra Performance
+        int32 DLSSMode = 2;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Video", Config)
         bool bMotionBlur = true;
@@ -222,7 +221,7 @@ protected:
         bool bAntiAliasing = true;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Video", Config)
-        int32 AntiAliasingMethod = 1; // 0=FXAA, 1=TAA, 2=DLSS/FSR
+        int32 AntiAliasingMethod = 1;
     };
 
     USTRUCT(BlueprintType)
@@ -261,7 +260,7 @@ protected:
         bool bSpatialAudio = true;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Audio", Config)
-        int32 AudioQuality = 2; // 0=Low, 1=Medium, 2=High
+        int32 AudioQuality = 2;
     };
 
     USTRUCT(BlueprintType)
@@ -294,7 +293,7 @@ protected:
         float CameraSensitivity = 1.0f;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Controls", Config)
-        EControlScheme ControlScheme = EControlScheme::Keyboard;
+        EControlScheme ControlScheme = EControlScheme::Gamepad;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Controls", Config)
         TMap<FName, FInputActionKeyMapping> CustomKeyBindings;
@@ -327,7 +326,7 @@ protected:
         bool bGhostCar = false;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gameplay", Config)
-        int32 Difficulty = 1; // 0=Easy, 1=Normal, 2=Hard, 3=Simulation
+        int32 Difficulty = 1;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gameplay", Config)
         bool bDamageEnabled = false;

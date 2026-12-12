@@ -7,11 +7,12 @@
 #include "EndlessDriveGameMode.generated.h"
 
 class AEndlessDriveVehicle;
+class AEndlessDriveCheckpoint;
 class UEndlessDriveGameInstance;
 
 /**
- * Main Game Mode for gameplay (not lobby)
- * Handles race logic, checkpoints, time trials, etc.
+ * Single-player Game Mode for Endless Drive
+ * Handles free roam, time trials, and checkpoint progression
  */
 UCLASS()
 class ENDLESSDRIVE_API AEndlessDriveGameMode : public AGameModeBase
@@ -24,32 +25,32 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaTime) override;
 
-    // Race Management
-    UFUNCTION(BlueprintCallable, Category = "Game|Race")
-    void StartRace();
+    // Game State
+    UFUNCTION(BlueprintCallable, Category = "Game|State")
+    void StartFreeRoam();
 
-    UFUNCTION(BlueprintCallable, Category = "Game|Race")
-    void EndRace(EEndRaceReason Reason);
+    UFUNCTION(BlueprintCallable, Category = "Game|State")
+    void StartTimeTrial();
 
-    UFUNCTION(BlueprintCallable, Category = "Game|Race")
-    void PauseRace();
+    UFUNCTION(BlueprintCallable, Category = "Game|State")
+    void PauseGame();
 
-    UFUNCTION(BlueprintCallable, Category = "Game|Race")
-    void ResumeRace();
+    UFUNCTION(BlueprintCallable, Category = "Game|State")
+    void ResumeGame();
 
     // Checkpoint System
     UFUNCTION(BlueprintCallable, Category = "Game|Checkpoints")
-    void RegisterCheckpoint(class AEndlessDriveCheckpoint* Checkpoint);
+    void RegisterCheckpoint(AEndlessDriveCheckpoint* Checkpoint);
 
     UFUNCTION(BlueprintCallable, Category = "Game|Checkpoints")
-    void UnregisterCheckpoint(class AEndlessDriveCheckpoint* Checkpoint);
+    void UnregisterCheckpoint(AEndlessDriveCheckpoint* Checkpoint);
 
     UFUNCTION(BlueprintCallable, Category = "Game|Checkpoints")
-    void OnVehiclePassCheckpoint(AEndlessDriveVehicle* Vehicle, class AEndlessDriveCheckpoint* Checkpoint);
+    void OnVehiclePassCheckpoint(AEndlessDriveVehicle* Vehicle, AEndlessDriveCheckpoint* Checkpoint);
 
     // Vehicle Management
     UFUNCTION(BlueprintCallable, Category = "Game|Vehicles")
-    AEndlessDriveVehicle* SpawnPlayerVehicle(const FTransform& SpawnTransform, const FString& VehicleID, AController* Owner);
+    AEndlessDriveVehicle* SpawnPlayerVehicle(const FTransform& SpawnTransform, const FString& VehicleID);
 
     UFUNCTION(BlueprintCallable, Category = "Game|Vehicles")
     void DestroyPlayerVehicle(AEndlessDriveVehicle* Vehicle);
@@ -67,29 +68,25 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Game|TimeTrial")
     void UpdateBestLap(AEndlessDriveVehicle* Vehicle, float LapTime);
 
-    // Free Roam
-    UFUNCTION(BlueprintCallable, Category = "Game|FreeRoam")
-    void EnableFreeRoam();
+    // Photo Mode
+    UFUNCTION(BlueprintCallable, Category = "Game|PhotoMode")
+    void EnterPhotoMode();
 
-    UFUNCTION(BlueprintCallable, Category = "Game|FreeRoam")
-    void DisableFreeRoam();
-
-    // Traffic
-    UFUNCTION(BlueprintCallable, Category = "Game|Traffic")
-    void SetTrafficDensity(int32 Density);
-
-    UFUNCTION(BlueprintCallable, Category = "Game|Traffic")
-    void SpawnTrafficVehicle(const FTransform& SpawnTransform);
+    UFUNCTION(BlueprintCallable, Category = "Game|PhotoMode")
+    void ExitPhotoMode();
 
     // Events
     UPROPERTY(BlueprintAssignable, Category = "Game|Events")
-    FOnRaceStarted OnRaceStarted;
+    FOnFreeRoamStarted OnFreeRoamStarted;
 
     UPROPERTY(BlueprintAssignable, Category = "Game|Events")
-    FOnRaceEnded OnRaceEnded;
+    FOnTimeTrialStarted OnTimeTrialStarted;
 
     UPROPERTY(BlueprintAssignable, Category = "Game|Events")
     FOnCheckpointPassed OnCheckpointPassed;
+
+    UPROPERTY(BlueprintAssignable, Category = "Game|Events")
+    FOnSectorCompleted OnSectorCompleted;
 
     UPROPERTY(BlueprintAssignable, Category = "Game|Events")
     FOnLapCompleted OnLapCompleted;
@@ -101,7 +98,7 @@ public:
     FOnVehicleSpawned OnVehicleSpawned;
 
     UPROPERTY(BlueprintAssignable, Category = "Game|Events")
-    FOnFreeRoamToggled OnFreeRoamToggled;
+    FOnPhotoModeToggled OnPhotoModeToggled;
 
 protected:
     // State
@@ -115,35 +112,38 @@ protected:
     int32 CurrentLap;
 
     UPROPERTY(Replicated, BlueprintReadOnly, Category = "Game|State")
-    int32 TotalLaps;
+    int32 CurrentSector;
 
     UPROPERTY(Replicated, BlueprintReadOnly, Category = "Game|State")
-    float RaceTimeRemaining;
+    float SectorTime;
 
     UPROPERTY(Replicated, BlueprintReadOnly, Category = "Game|State")
-    TArray<class AEndlessDriveCheckpoint*> Checkpoints;
+    float LapTime;
 
     UPROPERTY(Replicated, BlueprintReadOnly, Category = "Game|State")
-    TArray<AEndlessDriveVehicle*> ActiveVehicles;
+    float BestLapTime;
 
     UPROPERTY(Replicated, BlueprintReadOnly, Category = "Game|State")
-    TArray<ATrafficVehicle*> TrafficVehicles;
+    TArray<AEndlessDriveCheckpoint*> Checkpoints;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category = "Game|State")
+    AEndlessDriveVehicle* PlayerVehicle;
 
     // Settings
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game|Settings")
-    float DefaultRaceTimeMinutes = 10.0f;
+    int32 NumSectors = 3;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game|Settings")
-    int32 DefaultLapCount = 3;
+    float TimeTrialDurationMinutes = 10.0f;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game|Settings")
-    bool bAllowVehicleDamage = false;
+    bool bEnableGhostCar = false;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game|Settings")
-    bool bEnableTraffic = true;
+    bool bShowRacingLine = true;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game|Settings")
-    int32 MaxTrafficVehicles = 20;
+    bool bShowBrakingMarkers = true;
 
     // References
     UPROPERTY()
@@ -155,14 +155,14 @@ protected:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
     void InitializeCheckpoints();
-    void UpdateRaceTimer(float DeltaTime);
-    void UpdateTraffic(float DeltaTime);
-    void CheckRaceEndConditions();
-    FTransform GetNextSpawnTransform();
+    void UpdateTimeTrialTimer(float DeltaTime);
+    void UpdateSectorTime(float DeltaTime);
+    void CheckTimeTrialEnd();
+    FTransform GetPlayerSpawnTransform();
 
 private:
-    float RaceTimer;
-    bool bRaceStarted;
+    float GameTimer;
+    bool bTimerRunning;
 };
 
 /**
@@ -171,12 +171,11 @@ private:
 UENUM(BlueprintType)
 enum class EGameState : uint8
 {
-    WaitingForPlayers,
-    Countdown,
-    Racing,
+    MainMenu,
+    FreeRoam,
+    TimeTrial,
     Paused,
-    Finished,
-    FreeRoam
+    PhotoMode
 };
 
 /**
@@ -186,33 +185,93 @@ UENUM(BlueprintType)
 enum class EGameModeType : uint8
 {
     FreeRoam,
-    TimeTrial,
-    SprintRace,
-    CircuitRace,
-    DriftChallenge,
-    PoliceChase,
-    TeamRace
+    TimeTrial
 };
 
 /**
- * End race reason enum
+ * Checkpoint actor for track progression
  */
-UENUM(BlueprintType)
-enum class EEndRaceReason : uint8
+UCLASS()
+class ENDLESSDRIVE_API AEndlessDriveCheckpoint : public AActor
 {
-    Completed,
-    TimeExpired,
-    PlayerQuit,
-    Disconnected,
-    Crashed,
-    AdminEnded
+    GENERATED_BODY()
+
+public:
+    AEndlessDriveCheckpoint();
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Checkpoint")
+    class UBoxComponent* TriggerVolume;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Checkpoint")
+    class UBillboardComponent* Billboard;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Checkpoint")
+    int32 CheckpointIndex = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Checkpoint")
+    bool bIsSectorBoundary = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Checkpoint")
+    bool bIsStartFinish = false;
+
+    UPROPERTY(BlueprintAssignable, Category = "Checkpoint")
+    FOnCheckpointTriggered OnTriggered;
+
+protected:
+    virtual void BeginPlay() override;
+
+    UFUNCTION()
+    void OnOverlapBegin(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+};
+
+/**
+ * Ghost car for time trial comparison
+ */
+UCLASS()
+class ENDLESSDRIVE_API AGhostCar : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AGhostCar();
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ghost")
+    class USkeletalMeshComponent* GhostMesh;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ghost")
+    TArray<FTransform> RecordedTransforms;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ghost")
+    TArray<float> RecordedTimes;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ghost")
+    float PlaybackSpeed = 1.0f;
+
+    UFUNCTION(BlueprintCallable, Category = "Ghost")
+    void StartRecording(AEndlessDriveVehicle* SourceVehicle);
+
+    UFUNCTION(BlueprintCallable, Category = "Ghost")
+    void StartPlayback();
+
+    UFUNCTION(BlueprintCallable, Category = "Ghost")
+    void Stop();
+
+protected:
+    virtual void Tick(float DeltaTime) override;
+
+private:
+    int32 CurrentFrameIndex;
+    bool bIsRecording;
+    bool bIsPlaying;
+    float PlaybackTimer;
 };
 
 // Delegates
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRaceStarted);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRaceEnded, EEndRaceReason, Reason);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCheckpointPassed, AEndlessDriveVehicle*, Vehicle, class AEndlessDriveCheckpoint*, Checkpoint);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFreeRoamStarted);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTimeTrialStarted);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCheckpointPassed, AEndlessDriveVehicle*, Vehicle, AEndlessDriveCheckpoint*, Checkpoint);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSectorCompleted, AEndlessDriveVehicle*, Vehicle, int32, SectorIndex);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLapCompleted, AEndlessDriveVehicle*, Vehicle, int32, LapNumber);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBestLapUpdated, AEndlessDriveVehicle*, Vehicle, float, LapTime);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnVehicleSpawned, AEndlessDriveVehicle*, Vehicle);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnFreeRoamToggled, bool, bEnabled);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPhotoModeToggled, bool, bEnabled);

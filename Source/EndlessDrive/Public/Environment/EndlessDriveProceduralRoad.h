@@ -60,13 +60,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Road|Scenery")
     void PlaceSignage();
 
-    // Traffic
-    UFUNCTION(BlueprintCallable, Category = "Road|Traffic")
-    void SpawnTraffic();
-
-    UFUNCTION(BlueprintCallable, Category = "Road|Traffic")
-    void UpdateTraffic(float DeltaTime);
-
     // Queries
     UFUNCTION(BlueprintCallable, Category = "Road|Queries")
     FVector GetRoadLocationAtDistance(float Distance) const;
@@ -205,19 +198,6 @@ protected:
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Road|Materials")
     TSoftObjectPtr<UMaterialInterface> StreetlightMaterial;
-
-    // Traffic
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Road|Traffic")
-    TArray<TSoftClassPtr<ATrafficVehicle>> TrafficVehicleClasses;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Road|Traffic")
-    float TrafficDensity = 0.3f;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Road|Traffic")
-    float TrafficSpawnDistance = 500.0f;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Road|Traffic")
-    float TrafficDespawnDistance = 1000.0f;
 
     // Ocean reference
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Road|Environment")
